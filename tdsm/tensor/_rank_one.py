@@ -151,7 +151,7 @@ class RankOneTensor(Sequence[np.ndarray]):
         if not np.isscalar(scalar):
             return NotImplemented
         factors = self.to_list(copy=True)
-        factors[0] *= scalar
+        factors[0] = factors[0] * scalar
         return type(self)(factors, dtype=np.result_type(self.dtype, scalar))
 
     def __mul__(self, scalar: Scalar) -> Self | NotImplementedType:
@@ -198,18 +198,20 @@ class RankOneTensor(Sequence[np.ndarray]):
         tuple[Self, np.generic]
             ``(正規化済み RankOneTensor, 全体 scale)``。
         """
+        # 整数 factor のままだと正規化後の値が切り捨てられるため、浮動小数点で計算する。
+        dtype = self.dtype if np.issubdtype(self.dtype, np.inexact) else np.dtype(np.float64)
         normalized_factors: list[np.ndarray] = []
-        total_scale = self.dtype.type(1.0)
+        total_scale = dtype.type(1.0)
         for factor in self._factors:
             norm = float(np.linalg.norm(factor))
             if norm > 0.0:
                 normalized = factor / norm
             else:
-                normalized = np.zeros_like(factor, dtype=self.dtype)
+                normalized = np.zeros_like(factor, dtype=dtype)
                 normalized[0] = 1.0
             normalized_factors.append(normalized)
             total_scale = total_scale * norm
-        return type(self)(normalized_factors, dtype=self.dtype), total_scale
+        return type(self)(normalized_factors, dtype=dtype), total_scale
 
     def to_tt(self) -> TTTensor:
         """同じ mode 次元を持つ一般の `TTTensor` へ変換する。

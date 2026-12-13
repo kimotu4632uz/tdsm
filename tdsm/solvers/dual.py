@@ -50,10 +50,11 @@ class TTStatsTrajectory:
 
         if self.values.ndim != 1:
             raise ValueError("stats must be a 1D array")
-        if self.values.shape[0] != len(self.time_grid.obs_times):
-            raise ValueError("values length must match len(time_grid.obs_times)")
-        if len(self.states) != len(self.time_grid.obs_times):
-            raise ValueError("states length must match len(time_grid.obs_times)")
+        # ddsm の StatsTrajectory と同じく、初期時刻 t = 0 の値は含めない。
+        if self.values.shape[0] != len(self.time_grid.obs_times) - 1:
+            raise ValueError("values length must match len(time_grid.obs_times) - 1")
+        if len(self.states) != len(self.time_grid.obs_times) - 1:
+            raise ValueError("states length must match len(time_grid.obs_times) - 1")
 
     @property
     def obs_times(self) -> np.ndarray:
@@ -88,11 +89,11 @@ def create_generator(model: BaseModel, degree: int) -> TTOperator:
     TT_op: TTOperator = None  # type: ignore
 
     # 式に具体的なパラメータを代入し、オペレータを求める。
-    expand = L.subs(model.param_pairs)
-    for e, arg in enumerate(expand.args):   # 各項（イベント）ごとに処理
-        coeff = sp.LC(arg)  # 係数を引っ張り出す
-        degree_list = np.array(sp.degree_list(
-            arg, gens=variables))  # 次数のリストを得る
+    # 項が 1 つだけの式は Add にならないため、args ではなく make_args で項に分ける。
+    expand = sp.expand(L.subs(model.param_pairs))
+    for e, arg in enumerate(sp.Add.make_args(expand)):   # 各項（イベント）ごとに処理
+        powers, coeff = sp.Poly(arg, *variables).terms()[0]  # 次数と係数を得る
+        degree_list = np.array(powers, dtype=int)
         state_change = degree_list[:dim] - degree_list[dim:]  # 状態変化のベクトルを得る
         state_rate = degree_list[dim:]  # 微分演算子の部分の次数を得る（これが係数に反映される）
         cores = []
@@ -110,7 +111,7 @@ def create_generator(model: BaseModel, degree: int) -> TTOperator:
             # TTは2次元以上でないと定義できない
             # なので必ずdim >= 2
             if d == 0:
-                core[0, :, :, 0] = coeff*comp
+                core[0, :, :, 0] = float(coeff)*comp
             else:
                 core[0, :, :, 0] = comp
             cores.append(core)
