@@ -59,8 +59,8 @@ class TTEDMD(TDSMBaseEstimator):
         threshold_for_svd : float or None, optional
             lifted 行列の SVD 打ち切り閾値。
         threshold_for_pinv : float or None, optional
-            擬似逆で無視する特異値の閾値。``None`` の場合は
-            0 でない特異値をすべて使う。
+            擬似逆で無視する特異値の閾値。``None`` の場合は、丸め誤差と
+            区別できない実質 0 の特異値だけを無視する。
         """
         super().__init__()
         self.psix_cls = psix_cls
