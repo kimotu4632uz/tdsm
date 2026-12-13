@@ -13,7 +13,7 @@ authors = [
 ]
 license = {text = "MIT"}
 dependencies = [
-    "ddsm @ git+https://github.com/kimotu4632uz/ddsm.git@6f5c36a1d481c4d0353185ede86332b2291a11f4",
+    "ddsm @ git+https://github.com/kimotu4632uz/ddsm.git@19bf24cead21f8af38258de8671a792d11a41752",
     "numpy",
     "sympy",
     "scipy",
