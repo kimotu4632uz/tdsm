@@ -5,12 +5,13 @@ from __future__ import annotations
 import math
 from abc import ABCMeta, abstractmethod
 from numbers import Integral
-from types import NotImplementedType
+from types import EllipsisType, NotImplementedType
 from typing import ClassVar, Literal, Self, Sequence
 
 import numpy as np
 
-from ddsm.utils.svd import trunc_svd
+from ddsm.utils import svd
+from ddsm.utils.svd import SVDTruncationCriterion, trunc_svd
 
 from ._tt_core import BaseTTCore
 
@@ -205,10 +206,51 @@ class BaseTT(metaclass=ABCMeta):
         """scalar 倍した TT 表現を返す。"""
         return self._multiply_scalar(scalar)
 
+    def round(
+        self,
+        *,
+        criterion: SVDTruncationCriterion = "none",
+        threshold: float | None = None,
+        max_rank: int | None = None,
+        direction: Literal["left", "right"] = "left",
+    ) -> Self:
+        """両端のランクを保ち、内部ランクを圧縮したコピーを返す。
+
+        direction は最終的な直交方向。left では右直交化した後に左から
+        SVD を行い、末尾以外のコアを左直交にする。right はその逆。
+        frobenius / frobenius_absolute の閾値は TT 全体の相対 / 絶対誤差。
+        それ以外の基準は各 SVD に直接適用する。max_rank が優先されると
+        指定した誤差を超えることがある。
+        """
+        if direction not in ("left", "right"):
+            raise ValueError("direction must be 'left' or 'right'")
+        if hasattr(svd, "validate_trunc_svd_params"):
+            svd.validate_trunc_svd_params(criterion=criterion, threshold=threshold, max_rank=max_rank)
+        if self.ndim == 1:
+            return self.copy()
+
+        if direction == "left":
+            ortho = self.right_ortho(method="qr")
+            center = ortho.cores[0]
+            sweep = ortho.left_ortho
+        else:
+            ortho = self.left_ortho(method="qr")
+            center = ortho.cores[-1]
+            sweep = ortho.right_ortho
+
+        if criterion in ("frobenius", "frobenius_absolute") and threshold is not None:
+            # 直交化後は中心コアのノルムが TT 全体のノルムに等しい。
+            if criterion == "frobenius":
+                threshold *= float(np.linalg.norm(center))
+            threshold /= math.sqrt(self.ndim - 1)
+            criterion = "frobenius_absolute"
+        return sweep(criterion=criterion, threshold=threshold, max_rank=max_rank)
+
     def left_ortho(
         self,
         *,
-        threshold: float | None = 0,
+        criterion: SVDTruncationCriterion = "relative",
+        threshold: float | None | EllipsisType = ...,
         max_rank: int | None = None,
         rank_list: list[int] | None = None,
         method: Literal['svd', 'qr'] = 'svd',
@@ -219,8 +261,10 @@ class BaseTT(metaclass=ABCMeta):
 
         Parameters
         ----------
-        threshold : float or None, default 0
-            相対特異値による打ち切り閾値。``None`` の場合は打ち切らない。
+        criterion : SVDTruncationCriterion, default "relative"
+            SVD ごとに適用する局所的な打ち切り基準。
+        threshold : float or None, optional
+            省略時は relative のみ従来どおり 0、それ以外は None。
         max_rank : int or None, optional
             各中間 rank の最大値。
         rank_list : list[int] or None, optional
@@ -239,6 +283,8 @@ class BaseTT(metaclass=ABCMeta):
         """
         if not isinstance(start_idx, Integral):
             raise TypeError("start_idx must be an integer.")
+        if threshold is ...:
+            threshold = 0.0 if criterion == "relative" else None
         if method not in {"svd", "qr"}:
             raise ValueError("method must be 'svd' or 'qr'.")
         start_idx = int(start_idx)
@@ -263,7 +309,7 @@ class BaseTT(metaclass=ABCMeta):
             if method == 'svd':
                 u, s, v = trunc_svd(
                     current_core.left_unfold(),
-                    criterion="relative",
+                    criterion=criterion,
                     threshold=threshold,
                     max_rank=_combine_max_rank(
                         max_rank,
@@ -273,7 +319,7 @@ class BaseTT(metaclass=ABCMeta):
 
                 tt.update_cores([
                     (d, current_core.from_left_unfold(u)),
-                    (d + 1, tt.cores[d + 1].apply_left_factor(np.diag(s).dot(v))),
+                    (d + 1, tt.cores[d + 1].apply_left_factor(s[:, None] * v)),
                 ])
             else:
                 q, r = np.linalg.qr(
@@ -289,7 +335,8 @@ class BaseTT(metaclass=ABCMeta):
     def right_ortho(
         self,
         *,
-        threshold: float | None = 0,
+        criterion: SVDTruncationCriterion = "relative",
+        threshold: float | None | EllipsisType = ...,
         max_rank: int | None = None,
         rank_list: list[int] | None = None,
         method: Literal['svd', 'qr'] = 'svd',
@@ -300,8 +347,10 @@ class BaseTT(metaclass=ABCMeta):
 
         Parameters
         ----------
-        threshold : float or None, default 0
-            相対特異値による打ち切り閾値。``None`` の場合は打ち切らない。
+        criterion : SVDTruncationCriterion, default "relative"
+            SVD ごとに適用する局所的な打ち切り基準。
+        threshold : float or None, optional
+            省略時は relative のみ従来どおり 0、それ以外は None。
         max_rank : int or None, optional
             各中間 rank の最大値。
         rank_list : list[int] or None, optional
@@ -322,6 +371,8 @@ class BaseTT(metaclass=ABCMeta):
             raise TypeError("start_idx must be an integer.")
         if not isinstance(end_idx, Integral):
             raise TypeError("end_idx must be an integer.")
+        if threshold is ...:
+            threshold = 0.0 if criterion == "relative" else None
         if method not in {"svd", "qr"}:
             raise ValueError("method must be 'svd' or 'qr'.")
         end_idx = int(end_idx)
@@ -345,7 +396,7 @@ class BaseTT(metaclass=ABCMeta):
             if method == 'svd':
                 u, s, v = trunc_svd(
                     current_core.right_unfold(),
-                    criterion="relative",
+                    criterion=criterion,
                     threshold=threshold,
                     max_rank=_combine_max_rank(
                         max_rank,
@@ -354,7 +405,7 @@ class BaseTT(metaclass=ABCMeta):
                 )
 
                 tt.update_cores([
-                    (d - 1, tt.cores[d - 1].apply_right_factor(u.dot(np.diag(s)))),
+                    (d - 1, tt.cores[d - 1].apply_right_factor(u * s)),
                     (d, current_core.from_right_unfold(v)),
                 ])
             else:
