@@ -16,3 +16,9 @@ def test_tt_edmd_matches_dense_edmd() -> None:
     expected = psi.lift(Y).T @ np.linalg.pinv(psi.lift(X).T)
     assert np.allclose(model.K_.matricize_r2l(), expected, atol=1.0e-8)
     assert np.allclose(model.predict(X), Y, atol=1.0e-8)
+
+
+def test_tt_edmd_limits_rank_with_frobenius_criterion() -> None:
+    X = np.random.default_rng(0).normal(size=(20, 2))
+    model = TTEDMD(criterion="frobenius", threshold=1e-6, max_rank=2).fit(X, X)
+    assert np.linalg.matrix_rank(model.K_.matricize_r2l(), tol=1e-10) == 2

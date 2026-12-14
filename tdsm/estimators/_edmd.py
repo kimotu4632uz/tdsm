@@ -3,7 +3,7 @@
 from typing import Any, Self
 
 import numpy as np
-from ddsm.utils.svd import truncated_pinv_values
+from ddsm.utils.svd import SVDTruncationCriterion, truncated_pinv_values
 from sklearn.utils.validation import check_is_fitted, validate_data
 
 from ..base import TDSMBaseEstimator
@@ -38,6 +38,10 @@ class TTEDMD(TDSMBaseEstimator):
         psiy_kwargs: dict[str, Any] | None = None,
         threshold_for_svd: float | None = None,
         threshold_for_pinv: float | None = 1.0e-3,
+        *,
+        criterion: SVDTruncationCriterion = "none",
+        threshold: float | None = None,
+        max_rank: int | None = None,
     ) -> None:
         """TTEDMD 推定器を初期化する。
 
@@ -57,7 +61,9 @@ class TTEDMD(TDSMBaseEstimator):
             ``psiy_cls`` へ渡すキーワード引数。``None`` の場合は
             ``psix_kwargs`` と同じ既定値を使う。
         threshold_for_svd : float or None, optional
-            lifted 行列の SVD 打ち切り閾値。
+            従来の累積寄与率の閾値。criterion, threshold と併用不可。
+        criterion, threshold, max_rank
+            X と y の SVDTTBuilder に共通の打ち切り基準、閾値、ランク上限。
         threshold_for_pinv : float or None, optional
             擬似逆で無視する特異値の閾値。``None`` の場合は、丸め誤差と
             区別できない実質 0 の特異値だけを無視する。
@@ -67,6 +73,9 @@ class TTEDMD(TDSMBaseEstimator):
         self.psix_kwargs = psix_kwargs
         self.psiy_cls = psiy_cls
         self.psiy_kwargs = psiy_kwargs
+        self.criterion = criterion
+        self.threshold = threshold
+        self.max_rank = max_rank
         self.threshold_for_svd = threshold_for_svd
         self.threshold_for_pinv = threshold_for_pinv
 
@@ -114,10 +123,16 @@ class TTEDMD(TDSMBaseEstimator):
         builder_x = SVDTTBuilder(
             psi=self.psix_,
             threshold_for_svd=self.threshold_for_svd,
+            criterion=self.criterion,
+            threshold=self.threshold,
+            max_rank=self.max_rank,
         )
         builder_y = SVDTTBuilder(
             psi=self.psiy_,
             threshold_for_svd=self.threshold_for_svd,
+            criterion=self.criterion,
+            threshold=self.threshold,
+            max_rank=self.max_rank,
         )
         builder_x.fit(X)  # psix_.fit(X): mode 数の確定/検証
         builder_y.fit(y)  # psiy_.fit(y): mode 数の確定/検証
