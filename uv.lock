@@ -180,8 +180,8 @@ wheels = [
 
 [[package]]
 name = "ddsm"
-version = "0.1.dev49+g19bf24cea"
-source = { git = "https://github.com/kimotu4632uz/ddsm.git?rev=19bf24cead21f8af38258de8671a792d11a41752#19bf24cead21f8af38258de8671a792d11a41752" }
+version = "0.1.dev64+g7ed128f14"
+source = { git = "https://github.com/kimotu4632uz/ddsm.git?rev=7ed128f14fba650bfa48ad5e0027a2db8b02d23c#7ed128f14fba650bfa48ad5e0027a2db8b02d23c" }
 dependencies = [
     { name = "numpy" },
     { name = "scikit-learn" },
@@ -1098,7 +1098,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ddsm", git = "https://github.com/kimotu4632uz/ddsm.git?rev=19bf24cead21f8af38258de8671a792d11a41752" },
+    { name = "ddsm", git = "https://github.com/kimotu4632uz/ddsm.git?rev=7ed128f14fba650bfa48ad5e0027a2db8b02d23c" },
     { name = "ipykernel", marker = "extra == 'dev'" },
     { name = "matplotlib", marker = "extra == 'dev'" },
     { name = "numpy" },
