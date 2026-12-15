@@ -214,13 +214,27 @@ class BaseTT(metaclass=ABCMeta):
         max_rank: int | None = None,
         direction: Literal["left", "right"] = "left",
     ) -> Self:
-        """両端のランクを保ち、内部ランクを圧縮したコピーを返す。
+        """両端のランクを保ちながら TT の内部ランクを圧縮する。
 
-        direction は最終的な直交方向。left では右直交化した後に左から
-        SVD を行い、末尾以外のコアを左直交にする。right はその逆。
-        frobenius / frobenius_absolute の閾値は TT 全体の相対 / 絶対誤差。
-        それ以外の基準は各 SVD に直接適用する。max_rank が優先されると
-        指定した誤差を超えることがある。
+        Parameters
+        ----------
+        criterion : SVDTruncationCriterion, default="none"
+            内部ランクを決める特異値の打ち切り基準。
+        threshold : float, optional
+            ``"frobenius"`` と ``"frobenius_absolute"`` では TT 全体の
+            相対誤差と絶対誤差の許容値をそれぞれ指定する。
+            他の基準では各 SVD に直接適用する。
+        max_rank : int, optional
+            各内部ランクの上限。上限により指定した誤差を超える場合がある。
+        direction : {"left", "right"}, default="left"
+            圧縮後の直交方向。``"left"`` では右直交化してから左から順に
+            SVD を行い、末尾以外のコアを左直交にする。``"right"`` では
+            逆順に処理し、先頭以外のコアを右直交にする。
+
+        Returns
+        -------
+        Self
+            圧縮後のコピー。コアが 1 個の場合は元の TT のコピー。
         """
         if direction not in ("left", "right"):
             raise ValueError("direction must be 'left' or 'right'")

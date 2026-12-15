@@ -256,7 +256,26 @@ def filled_operator(
     col_dims: Sequence[int],
     ranks: int | Sequence[int] = 1,
 ) -> TTOperator:
-    """指定値で埋めた TT operator を返す。"""
+    """各コアを指定値で埋めた TT 作用素を構築する。
+
+    Parameters
+    ----------
+    val : int, float or complex
+        各コアの全要素に代入する値。
+    row_dims : Sequence[int]
+        モードごとの行数。
+    col_dims : Sequence[int]
+        モードごとの列数。``row_dims`` と同じ長さで指定する。
+    ranks : int or Sequence[int], default=1
+        整数の場合は全内部ランクに適用する。列の場合は両端の 1 を含めて
+        モード数より 1 つ多いランクを指定する。
+
+    Returns
+    -------
+    TTOperator
+        指定したモードサイズとランクを持つ作用素。コアを縮約した後の
+        行列要素は ``val`` と異なる場合がある。
+    """
     if len(row_dims) != len(col_dims):
         raise ValueError("row_dims and col_dims must have the same length.")
     if not isinstance(ranks, Sequence):
@@ -271,7 +290,18 @@ def filled_operator(
 
 
 def eye(dim: Sequence[int]) -> TTOperator:
-    """恒等 TT operator を返す。"""
+    """恒等作用素を TT 形式で構築する。
+
+    Parameters
+    ----------
+    dim : Sequence[int]
+        モードごとの次元。各コアの行数と列数に同じ値を用いる。
+
+    Returns
+    -------
+    TTOperator
+        各コアが単位行列で、すべての TT ランクが 1 の恒等作用素。
+    """
     cores = [np.zeros((1, dim[d], dim[d], 1)) for d in range(len(dim))]
     for d, size in enumerate(dim):
         cores[d][0, :, :, 0] = np.eye(size)

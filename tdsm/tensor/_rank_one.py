@@ -143,7 +143,18 @@ class RankOneTensor(Sequence[np.ndarray]):
         return type(self)(self, dtype=self.dtype)
 
     def astype(self, dtype: np.dtype[np.generic]) -> Self:
-        """factor の dtype を変換した RankOneTensor を返す。"""
+        """各因子のデータ型を変換する。
+
+        Parameters
+        ----------
+        dtype : np.dtype
+            変換先のデータ型。
+
+        Returns
+        -------
+        Self
+            指定したデータ型の因子を持つランク 1 テンソル。
+        """
         return type(self)(self, dtype=dtype)
 
     def _multiply_scalar(self, scalar: Scalar) -> Self | NotImplementedType:

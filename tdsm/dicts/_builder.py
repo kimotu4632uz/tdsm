@@ -12,7 +12,24 @@ from ..tensor import TTChainTensor, TTTensor
 
 
 class SVDTTBuilder(TTBuilder):
-    """SVD によってバッチデータを TT へ圧縮する builder。"""
+    """辞書で変換したバッチデータを SVD により TT 形式に圧縮する。
+
+    Parameters
+    ----------
+    psi : TensorProductDict
+        各状態をモードごとの特徴ベクトルに変換する辞書。
+    threshold_for_svd : float, optional
+        旧 API の累積和基準の閾値。``threshold`` や既定値以外の
+        ``criterion`` とは併用できない。
+    criterion : SVDTruncationCriterion, default="none"
+        各モードの ``trunc_svd`` に用いる打ち切り基準。
+    threshold : float, optional
+        ``"frobenius"`` と ``"frobenius_absolute"`` ではテンソル全体の
+        相対誤差と絶対誤差の許容値をそれぞれ指定する。
+        他の基準では各モードの SVD に直接適用する。
+    max_rank : int, optional
+        各 SVD で保持するランクの上限。上限により指定した誤差を超える場合がある。
+    """
 
     def __init__(
         self,
@@ -23,12 +40,7 @@ class SVDTTBuilder(TTBuilder):
         threshold: float | None = None,
         max_rank: int | None = None,
     ) -> None:
-        """各 mode に trunc_svd の打ち切り基準を適用する。
-
-        frobenius / frobenius_absolute の threshold はテンソル全体の
-        相対 / 絶対誤差。max_rank が優先されると誤差が閾値を超え得る。
-        旧引数 threshold_for_svd は cumulative の閾値として扱う。
-        """
+        """辞書と各モードの打ち切り設定を初期化する。"""
         super().__init__(psi)
         if threshold_for_svd is not None:
             if criterion != "none" or threshold is not None:
@@ -68,10 +80,25 @@ class SVDTTBuilder(TTBuilder):
         weights: np.ndarray | None = None,
         dtype: npt.DTypeLike | None = None,
     ) -> tuple[TTChainTensor, np.ndarray, np.ndarray]:
-        """状態行列を一括で辞書評価し、(TT 基底, 特異値, V^T) を返す。
+        """状態行列を一括で辞書評価し、空間基底とサンプル側の因子に分解する。
 
-        weights は各サンプル列に直接掛ける係数。dtype で特徴行列と
-        重みの計算精度を指定できる。
+        Parameters
+        ----------
+        x : ndarray of shape (n_samples, n_features)
+            各行に 1 サンプルの状態を格納した行列。
+        weights : ndarray of shape (n_samples,), optional
+            辞書評価後の各サンプル列に直接掛ける係数。省略時は等重み。
+        dtype : dtype-like, optional
+            特徴行列と重みの計算に用いるデータ型。
+
+        Returns
+        -------
+        basis_tt : TTChainTensor
+            サンプルモードを含まない TT 形式の空間基底。
+        singular_values : ndarray of shape (rank,)
+            最終モードの SVD で保持した特異値。
+        vt : ndarray of shape (rank, n_samples)
+            右特異ベクトルの共役転置。各列が入力サンプルに対応する。
         """
         x = check_array(x)
         if weights is not None:
