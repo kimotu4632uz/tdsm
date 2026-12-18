@@ -3,7 +3,7 @@
 from typing import Any, Self
 
 import numpy as np
-from ddsm.utils.svd import SVDTruncationCriterion, truncated_pinv_values
+from ddsm.utils.svd import SVDTruncationCriterion, regularized_pinv_values
 from sklearn.utils.validation import check_is_fitted, validate_data
 
 from ..base import TDSMBaseEstimator
@@ -152,9 +152,10 @@ class TTEDMD(TDSMBaseEstimator):
                 right_vectors_x,
             )
         )
-        inv_sx = truncated_pinv_values(
+        inv_sx = regularized_pinv_values(
             singular_values_x,
-            pinv_tol=self.threshold_for_pinv,
+            method="numerical_rank" if self.threshold_for_pinv is None else "absolute",
+            parameter=self.threshold_for_pinv,
         ).astype(dtype, copy=False)
         middle = (singular_values_y[:, None] * cross) * inv_sx[None, :]
 
